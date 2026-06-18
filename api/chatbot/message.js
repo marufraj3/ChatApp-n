@@ -38,20 +38,21 @@ async function saveSession(token, data) {
 // আগে analytics endpoint hit করলে cache তৈরি হবে
 async function getServiceContext() {
   try {
-    const cached = await kv.get('analytics_v1');
-    if (cached && cached.services && cached.services.length > 0) {
-      const top30 = cached.services.slice(0, 30);
-      return [
-        `REAL SERVICE PERFORMANCE DATA (Last 90 days, ${(cached.total_orders || 0).toLocaleString()} orders analyzed):`,
-        top30.map(s =>
-          `• #${s.sid} "${s.name}"\n  Score:${s.score}/100 | Completion:${s.completion_rate}% | Cancel:${s.canceled_rate}% | Orders:${s.total} | ${s.verified ? '✅Verified' : '⚠️Unverified'}`
-        ).join('\n'),
-      ].join('\n');
-    }
+    // newapi থেকে analytics নিয়ে আসো
+    const res = await fetch('https://newapi-gamma-five.vercel.app/api/analytics');
+    if (!res.ok) return 'Service analytics unavailable.';
+    const data = await res.json();
+    if (!data.services || !data.services.length) return 'No service data found.';
+    const top30 = data.services.slice(0, 30);
+    return [
+      `REAL SERVICE PERFORMANCE DATA (Last 90 days, ${(data.total_orders || 0).toLocaleString()} orders):`,
+      top30.map(s =>
+        `• #${s.sid} "${s.name}"\n  Score:${s.score}/100 | Completion:${s.completion_rate}% | Cancel:${s.canceled_rate}% | Orders:${s.total} | ${s.verified ? '✅Verified' : '⚠️Unverified'}`
+      ).join('\n'),
+    ].join('\n');
   } catch (e) {
-    console.error('KV get error:', e.message);
+    return 'Service analytics unavailable.';
   }
-  return 'Service analytics cache not available. Please visit /api/analytics first to warm up the cache.';
 }
 
 // ── System prompt ─────────────────────────────────────────────────────────────
